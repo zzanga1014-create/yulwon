@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>전기음성도 미션 시뮬레이터 | 화학 실험실</title>
+  <style>
+    /* --- CSS 디자인 시스템 (화이트/블루 실험실 스타일) --- */
+    :root {
+      --bg-primary: #f8fafc;
+      --bg-card: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      
+      --primary-color: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      
+      --success-color: #10b981;
+      --success-light: #ecfdf5;
+      --warning-color: #f59e0b;
+      --danger-color: #ef4444;
+
+      --border-color: #e2e8f0;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+      --transition: all 0.2s ease-in-out;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      line-height: 1.6;
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* --- 사이드바 --- */
+    .sidebar {
+      width: 320px;
+      background-color: var(--bg-card);
+      border-right: 1px solid var(--border-color);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo h2 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .stage-tracker h3,
+    .mission-card h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .stages {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .stages::before {
+      content: '';
+      position: absolute;
+      left: 18px;
+      top: 10px;
+      bottom: 10px;
+      width: 2px;
+      background-color: var(--border-color);
+      z-index: 1;
+    }
+
+    .stage-node {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 2;
+      cursor: pointer;
+      opacity: 0.6;
+      transition: var(--transition);
+    }
+
+    .stage-node.active {
+      opacity: 1;
+    }
+
+    .stage-node.completed .node-circle {
+      background-color: var(--success-color);
+      color: white;
+      border-color: var(--success-color);
+    }
+
+    .node-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .stage-node.active .node-circle {
+      border-color: var(--primary-color);
+      color: var(--primary-color);
+      box-shadow: 0 0 0 4px var(--primary-light);
+    }
+
+    .node-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .mission-card {
+      background-color: var(--primary-light);
+      border: 1px solid rgba(59, 130, 246, 0.15);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .badge {
+      align-self: flex-start;
+      background-color: var(--primary-color);
+      color: white;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .mission-card h4 {
+      font-size: 0.95rem;
+      color: #1e3a8a;
+    }
+
+    .mission-card p {
+      font-size: 0.8rem;
+      color: #1e40af;
+    }
+
+    .target-box {
+      background-color: white;
+      border-radius: 6px;
+      padding: 10px;
+      border: 1px solid rgba(59, 130, 246, 0.1);
+      margin-top: 4px;
+    }
+
+    .target-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .target-value {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary-color);
+    }
+
+    .concept-card {
+      background-color: #f1f5f9;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      font-size: 0.8rem;
+    }
+
+    .concept-card h4 {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    /* --- 메인 영역 --- */
+    .main-content {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      gap: 20px;
+      overflow-y: auto;
+      height: 100%;
+    }
+
+    .main-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .main-header h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    /* --- 캔버스 카드 --- */
+    .canvas-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+      min-height: 380px;
+      position: relative;
+    }
+
+    .canvas-header {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .formula-display {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .bond-status-badge {
+      background-color: #f1f5f9;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid var(--border-color);
+    }
+
+    .canvas-container {
+      flex-grow: 1;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      background: radial-gradient(circle at center, #ffffff 0%, #f8fafc 100%);
+      border-bottom-left-radius: var(--radius-lg);
+      border-bottom-right-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    #sim-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay-metrics {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .metric-item {
+      background-color: rgba(255, 255, 255, 0.95);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .m-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .m-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    /* --- 컨트롤 판넬 --- */
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .control-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .control-card.full-width {
+      grid-column: span 2;
+    }
+
+    .control-card h3 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text-muted);
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .slider-val {
+      color: var(--primary-color);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #e2e8f0;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary-color);
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      border: none;
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: var(--transition);
+    }
+
+    .btn-primary {
+      background-color: var(--primary-color);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background-color: #f1f5f9;
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background-color: #e2e8f0;
+    }
+
+    /* --- 모달 --- */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background-color: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+      transform: scale(0.95);
+      transition: transform 0.25s ease;
+    }
+
+    .modal-overlay.show .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-icon {
+      font-size: 40px;
+      margin-bottom: 12px;
+    }
+
+    .modal-card h2 {
+      font-size: 1.3rem;
+      margin-bottom: 8px;
+    }
+
+    .modal-card p {
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="logo">
+        <span style="font-size: 24px;">🔬</span>
+        <h2>화학 결합 실험실</h2>
+      </div>
+
+      <div class="stage-tracker">
+        <h3>실험 진행도</h3>
+        <div class="stages">
+          <div class="stage-node active" id="stage-node-1" data-stage="1">
+            <div class="node-circle">1</div>
+            <span class="node-label">공유 결합 (무극성)</span>
+          </div>
+          <div class="stage-node" id="stage-node-2" data-stage="2">
+            <div class="node-circle">2</div>
+            <span class="node-label">공유 결합 (극성)</span>
+          </div>
+          <div class="stage-node" id="stage-node-3" data-stage="3">
+            <div class="node-circle">3</div>
+            <span class="node-label">이온 결합</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mission-card">
+        <span class="badge" id="mission-status-badge">진행 중</span>
+        <h4 id="mission-title">Mission 1</h4>
+        <p id="mission-desc">가이드에 맞게 전기음성도와 거리를 조절해 보세요.</p>
+        <div class="target-box">
+          <span class="target-label">목표 조건</span>
+          <div class="target-value" id="mission-target">로딩 중...</div>
+        </div>
+      </div>
+
+      <div class="concept-card">
+        <h4>💡 개념 힌트</h4>
+        <p id="concept-text">힌트 텍스트가 표시됩니다.</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="main-header">
+        <h1>전기음성도 & 결합 제어 시뮬레이터</h1>
+        <button class="btn btn-secondary" id="btn-reset">실험 초기화</button>
+      </header>
+
+      <div class="canvas-card">
+        <div class="canvas-header">
+          <div class="formula-display">
+            <span id="formula-a">Atom A</span> &middot; <span id="formula-b">Atom B</span>
+          </div>
+          <div class="bond-status-badge" id="bond-type-badge">결합 종류 계산 중</div>
+        </div>
+        <div class="canvas-container">
+          <canvas id="sim-canvas"></canvas>
+          <div class="overlay-metrics">
+            <div class="metric-item">
+              <span class="m-label">전기음성도 차이 (Δχ)</span>
+              <span class="m-value" id="val-diff">0.0</span>
+            </div>
+            <div class="metric-item">
+              <span class="m-label">이온 결합성</span>
+              <span class="m-value" id="val-ionic">0%</span>
+            </div>
+            <div class="metric-item">
+              <span class="m-label">최적 결합 거리</span>
+              <span class="m-value" id="val-target-dist" style="color: var(--success-color);">175 pm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-grid">
+        <div class="control-card">
+          <h3>원자 A (좌측)</h3>
+          <div class="input-group">
+            <div class="slider-header">
+              <label for="input-en-a">전기음성도 (χ<sub>A</sub>)</label>
+              <span class="slider-val" id="val-en-a">2.1</span>
+            </div>
+            <input type="range" id="input-en-a" min="0.7" max="4.0" step="0.1" value="2.1">
+            <div class="slider-ticks">
+              <span>0.7 (Fr)</span>
+              <span>4.0 (F)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card">
+          <h3>원자 B (우측)</h3>
+          <div class="input-group">
+            <div class="slider-header">
+              <label for="input-en-b">전기음성도 (χ<sub>B</sub>)</label>
+              <span class="slider-val" id="val-en-b">2.1</span>
+            </div>
+            <input type="range" id="input-en-b" min="0.7" max="4.0" step="0.1" value="2.1">
+            <div class="slider-ticks">
+              <span>0.7 (Fr)</span>
+              <span>4.0 (F)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-card full-width">
+          <h3>핵간 결합 거리 (Bond Distance)</h3>
+          <div class="input-group">
+            <div class="slider-header">
+              <label for="input-dist">결합 거리 (pm)</label>
+              <span class="slider-val" id="val-dist">180 pm</span>
+            </div>
+            <input type="range" id="input-dist" min="80" max="350" step="2" value="180">
+            <div class="slider-ticks">
+              <span>가까움 (80 pm)</span>
+              <span>멀어짐 (350 pm)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="success-modal">
+    <div class="modal-card">
+      <div class="modal-icon">🎉</div>
+      <h2 id="modal-title">미션 완료!</h2>
+      <p id="modal-text">목표 전기음성도 차이와 결합 길이를 성공적으로 충족했습니다!</p>
+      <button class="btn btn-primary" id="btn-next-stage">다음 단계 진행</button>
+    </div>
+  </div>
+
+  <script>
+    // --- 화학Preset 및 스테이지 설정 ---
+    const ELEMENT_PRESETS = [
+      { name: "Fr", en: 0.7 },
+      { name: "Na", en: 0.9 },
+      { name: "H", en: 2.1 },
+      { name: "C", en: 2.5 },
+      { name: "N", en: 3.0 },
+      { name: "O", en: 3.4 },
+      { name: "F", en: 4.0 }
+    ];
+
+    const STAGES = {
+      1: {
+        title: "Mission 1: 무극성 공유 결합 형성",
+        desc: "두 원자의 전기음성도 차이가 거의 없어(0.0 ~ 0.4) 전자가 공평하게 공유되는 상태를 만드세요. 동시에 두 원자 간의 거리를 최적 결합 거리 가이드라인(초록색 범위) 내로 맞추어야 합니다.",
+        target: "전기음성도 차이 0.0 ~ 0.4 이내 & 최적 거리 충족",
+        check: (diff, enSum, dist) => {
+          const targetDist = 280 - (enSum * 25);
+          return diff >= 0.0 && diff <= 0.4 && Math.abs(dist - targetDist) <= 15;
+        },
+        hint: "원자 A와 B의 전기음성도를 동일하거나 유사하게 맞춘 후, 초록색 가이드 범위로 거리를 조정하세요."
+      },
+      2: {
+        title: "Mission 2: 극성 공유 결합 형성",
+        desc: "전기음성도 차이가 0.4 초과 1.7 이하가 되어 전자구름이 강한 쪽으로 치우치며 부분 전하가 생기게 하세요. 최적 결합 거리 조건도 만족해야 합니다.",
+        target: "전기음성도 차이 0.4 ~ 1.7 & 최적 거리 충족",
+        check: (diff, enSum, dist) => {
+          const targetDist = 280 - (enSum * 25);
+          return diff > 0.4 && diff <= 1.7 && Math.abs(dist - targetDist) <= 15;
+        },
+        hint: "두 원자의 전기음성도 차이를 어느 정도 벌려 구름이 쏠리게 한 뒤 가이드 영역에 거리를 조절해 맞추세요."
+      },
+      3: {
+        title: "Mission 3: 이온 결합 형성",
+        desc: "전기음성도 차이가 1.7을 초과하여 전자가 한쪽으로 거의 이동해 정전기적인 인력이 가득한 결합을 유도하세요. 최적 거리도 동일하게 충족해야 합니다.",
+        target: "전기음성도 차이 1.7 초과 & 최적 거리 충족",
+        check: (diff, enSum, dist) => {
+          const targetDist = 280 - (enSum * 25);
+          return diff > 1.7 && Math.abs(dist - targetDist) <= 15;
+        },
+        hint: "한쪽은 전기음성도를 매우 낮추고(Fr 등), 한쪽은 최대한 높여서(F 등) 거리를 극도로 밀착시켜 가이드에 맞추세요."
+      }
+    };
+
+    let currentStage = 1;
+    let simCleared = false;
+    let successTimer = null;
+
+    // DOM Elements
+    const canvas = document.getElementById("sim-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const inputEnA = document.getElementById("input-en-a");
+    const inputEnB = document.getElementById("input-en-b");
+    const inputDist = document.getElementById("input-dist");
+
+    const valEnA = document.getElementById("val-en-a");
+    const valEnB = document.getElementById("val-en-b");
+    const valDist = document.getElementById("val-dist");
+
+    const valDiff = document.getElementById("val-diff");
+    const valIonic = document.getElementById("val-ionic");
+    const valTargetDist = document.getElementById("val-target-dist");
+
+    const formulaA = document.getElementById("formula-a");
+    const formulaB = document.getElementById("formula-b");
+    const bondTypeBadge = document.getElementById("bond-type-badge");
+
+    const missionTitle = document.getElementById("mission-title");
+    const missionDesc = document.getElementById("mission-desc");
+    const missionTarget = document.getElementById("mission-target");
+    const conceptText = document.getElementById("concept-text");
+    const badgeStatus = document.getElementById("mission-status-badge");
+
+    const successModal = document.getElementById("success-modal");
+    const btnNextStage = document.getElementById("btn-next-stage");
+    const btnReset = document.getElementById("btn-reset");
+
+    // Canvas Size Setup
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+
+    // 화학 공식
+    function getElementName(en) {
+      let closest = ELEMENT_PRESETS[0];
+      let minDiff = Math.abs(en - closest.en);
+      for (let preset of ELEMENT_PRESETS) {
+        let d = Math.abs(en - preset.en);
+        if (d < minDiff) {
+          minDiff = d;
+          closest = preset;
+        }
+      }
+      return Math.abs(en - closest.en) < 0.15 ? closest.name : `E-${en.toFixed(1)}`;
+    }
+
+    function calculateIonicCharacter(diff) {
+      const percent = (16 * diff) + (3.5 * Math.pow(diff, 2));
+      return Math.min(100, Math.max(0, percent)).toFixed(1);
+    }
+
+    // 데이터 갱신
+    function update() {
+      const enA = parseFloat(inputEnA.value);
+      const enB = parseFloat(inputEnB.value);
+      const dist = parseInt(inputDist.value);
+
+      valEnA.textContent = enA.toFixed(1);
+      valEnB.textContent = enB.toFixed(1);
+      valDist.textContent = `${dist} pm`;
+
+      formulaA.textContent = getElementName(enA);
+      formulaB.textContent = getElementName(enB);
+
+      const diff = Math.abs(enB - enA);
+      const ionic = calculateIonicCharacter(diff);
+      const targetDistVal = Math.round(280 - ((enA + enB) * 25));
+
+      valDiff.textContent = diff.toFixed(1);
+      valIonic.textContent = `${ionic}%`;
+      valTargetDist.textContent = `${targetDistVal} pm`;
+
+      // 결합 유형 판정
+      let bondType = "";
+      if (diff <= 0.4) {
+        bondType = "무극성 공유 결합";
+      } else if (diff <= 1.7) {
+        bondType = "극성 공유 결합";
+      } else {
+        bondType = "이온 결합";
+      }
+      bondTypeBadge.textContent = `결합 종류: ${bondType}`;
+
+      // 미션 체크
+      check(diff, enA + enB, dist);
+    }
+
+    function check(diff, enSum, dist) {
+      if (simCleared) return;
+      const stage = STAGES[currentStage];
+      if (stage.check(diff, enSum, dist)) {
+        if (!successTimer) {
+          badgeStatus.textContent = "조건 충족!";
+          badgeStatus.style.backgroundColor = "var(--success-color)";
+          successTimer = setTimeout(() => {
+            simCleared = true;
+            successModal.classList.add("show");
+            document.getElementById(`stage-node-${currentStage}`).classList.add("completed");
+          }, 1500);
+        }
+      } else {
+        if (successTimer) {
+          clearTimeout(successTimer);
+          successTimer = null;
+          badgeStatus.textContent = "진행 중";
+          badgeStatus.style.backgroundColor = "var(--primary-color)";
+        }
+      }
+    }
+
+    function loadStage(num) {
+      currentStage = num;
+      simCleared = false;
+      successTimer = null;
+      successModal.classList.remove("show");
+      badgeStatus.textContent = "진행 중";
+      badgeStatus.style.backgroundColor = "var(--primary-color)";
+
+      document.querySelectorAll(".stage-node").forEach(node => node.classList.remove("active"));
+      document.getElementById(`stage-node-${num}`).classList.add("active");
+
+      const stage = STAGES[num];
+      missionTitle.textContent = stage.title;
+      missionDesc.textContent = stage.desc;
+      missionTarget.textContent = stage.target;
+      conceptText.textContent = stage.hint;
+
+      if (num === 1) {
+        inputEnA.value = 2.1;
+        inputEnB.value = 2.1;
+      } else if (num === 2) {
+        inputEnA.value = 2.1;
+        inputEnB.value = 3.0;
+      } else if (num === 3) {
+        inputEnA.value = 0.9;
+        inputEnB.value = 3.4;
+      }
+      inputDist.value = 180;
+      update();
+    }
+
+    // 렌더링 루프
+    function draw() {
+      if (canvas.width === 0 || canvas.height === 0) {
+        resizeCanvas();
+      }
+      
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const enA = parseFloat(inputEnA.value);
+      const enB = parseFloat(inputEnB.value);
+      const dist = parseInt(inputDist.value);
+
+      const radiusA = Math.max(25, 65 - (enA * 7));
+      const radiusB = Math.max(25, 65 - (enB * 7));
+
+      const scale = 0.9;
+      const centerXA = (w / 2) - (dist * scale / 2);
+      const centerXB = (w / 2) + (dist * scale / 2);
+      const centerY = h / 2;
+
+      // 1. 전자구름 그리기
+      const diff = enB - enA;
+      const enSum = enA + enB;
+      const bias = diff / 4.0;
+      const cloudCenterX = (w / 2) + (bias * (dist * scale / 3));
+
+      const cloudRadiusX = (dist * scale / 2) + Math.max(radiusA, radiusB) * 1.3;
+      const cloudRadiusY = Math.max(radiusA, radiusB) * 1.15;
+
+      const ionicRatio = Math.abs(diff) / 3.3;
+
+      if (Math.abs(diff) > 1.7) {
+        // 이온 결합 분할된 구름
+        ctx.fillStyle = `rgba(59, 130, 246, ${Math.max(0.02, 0.22 - ionicRatio * 0.15)})`;
+        ctx.beginPath();
+        ctx.arc(centerXA, centerY, radiusA * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(236, 72, 153, ${Math.min(0.4, 0.12 + ionicRatio * 0.25)})`;
+        ctx.beginPath();
+        ctx.arc(centerXB, centerY, radiusB * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 공유 결합 단일 구름
+        const grad = ctx.createRadialGradient(cloudCenterX, centerY, 5, cloudCenterX, centerY, cloudRadiusX);
+        grad.addColorStop(0, `rgba(99, 102, 241, ${0.25 + (1 - ionicRatio) * 0.15})`);
+        grad.addColorStop(0.5, `rgba(99, 102, 241, 0.12)`);
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        
+        ctx.save();
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cloudCenterX, centerY, cloudRadiusX, cloudRadiusY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. 가이드라인
+      const targetDist = 280 - (enSum * 25);
+      ctx.save();
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.35)";
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo((w / 2) - ((targetDist + 15) * scale / 2), centerY + 45);
+      ctx.lineTo((w / 2) - ((targetDist - 15) * scale / 2), centerY + 45);
+      ctx.moveTo((w / 2) + ((targetDist - 15) * scale / 2), centerY + 45);
+      ctx.lineTo((w / 2) + ((targetDist + 15) * scale / 2), centerY + 45);
+      ctx.stroke();
+
+      ctx.fillStyle = "#10b981";
+      ctx.font = "bold 11px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("최적 결합 거리 타겟 영역", w / 2, centerY + 48);
+      ctx.restore();
+
+      // 3. 결합 핵 연결 대시
+      ctx.beginPath();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 5]);
+      ctx.moveTo(centerXA, centerY);
+      ctx.lineTo(centerXB, centerY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4. 원자 핵 A
+      ctx.beginPath();
+      ctx.arc(centerXA, centerY, radiusA, 0, Math.PI * 2);
+      ctx.fillStyle = "#3b82f6";
+      ctx.fill();
+      ctx.fillStyle = "white";
+      ctx.font = "bold 13px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("A", centerXA, centerY);
+
+      // 5. 원자 핵 B
+      ctx.beginPath();
+      ctx.arc(centerXB, centerY, radiusB, 0, Math.PI * 2);
+      ctx.fillStyle = "#ec4899";
+      ctx.fill();
+      ctx.fillStyle = "white";
+      ctx.fillText("B", centerXB, centerY);
+
+      // 6. 전하 편향성 오버레이 기호
+      if (Math.abs(diff) > 0.1) {
+        ctx.font = "bold 18px Georgia";
+        const labelA = diff > 0 ? "δ+" : "δ-";
+        const labelB = diff > 0 ? "δ-" : "δ+";
+        const alpha = Math.min(1, Math.abs(diff) / 1.7);
+        
+        if (Math.abs(diff) > 1.7) {
+          ctx.fillStyle = "#1e293b";
+          ctx.font = "bold 20px system-ui";
+          ctx.fillText(diff > 0 ? "+" : "-", centerXA, centerY - radiusA - 15);
+          ctx.fillText(diff > 0 ? "-" : "+", centerXB, centerY - radiusB - 15);
+        } else {
+          ctx.fillStyle = `rgba(30, 41, 59, ${alpha})`;
+          ctx.fillText(labelA, centerXA, centerY - radiusA - 15);
+          ctx.fillText(labelB, centerXB, centerY - radiusB - 15);
+        }
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // Event Bindings
+    inputEnA.addEventListener("input", update);
+    inputEnB.addEventListener("input", update);
+    inputDist.addEventListener("input", update);
+
+    btnNextStage.addEventListener("click", () => {
+      if (currentStage < 3) {
+        loadStage(currentStage + 1);
+      } else {
+        alert("모든 단계를 클리어했습니다! 축하합니다!");
+        loadStage(1);
+      }
+    });
+
+    btnReset.addEventListener("click", () => {
+      loadStage(currentStage);
+    });
+
+    document.querySelectorAll(".stage-node").forEach(node => {
+      node.addEventListener("click", () => {
+        loadStage(parseInt(node.getAttribute("data-stage")));
+      });
+    });
+
+    // Run
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    loadStage(1);
+    draw();
+  </script>
+</body>
+</html>
